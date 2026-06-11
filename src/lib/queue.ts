@@ -37,7 +37,8 @@ export async function joinQueue(
   shopId: string,
   haircutType: string,
   alertMinutes: number,
-  contactNumber?: string
+  contactNumber?: string,
+  alertTurns?: number
 ): Promise<{ queueNumber: number; token: string }> {
   const supabase = createClient()
 
@@ -61,6 +62,7 @@ export async function joinQueue(
     alert_minutes: alertMinutes,
     customer_token: token,
     ...(contactNumber ? { customer_contact: contactNumber } : {}),
+    ...(alertTurns != null ? { alert_turns: alertTurns } : {}),
   })
 
   if (error) throw new Error(error.message)
@@ -140,8 +142,10 @@ export async function checkAndAlertCustomers(
 
   for (const entry of waitingEntries) {
     const aheadCount = entry.queue_number - currentNumber
-    const estimatedMinutesAway = aheadCount * AVG_HAIRCUT_MINUTES
-    if (estimatedMinutesAway <= entry.alert_minutes) {
+    const shouldAlert = entry.alert_turns != null
+      ? aheadCount <= entry.alert_turns
+      : aheadCount * AVG_HAIRCUT_MINUTES <= entry.alert_minutes
+    if (shouldAlert) {
       await supabase
         .from('queue_entries')
         .update({ status: 'alerted', updated_at: new Date().toISOString() })

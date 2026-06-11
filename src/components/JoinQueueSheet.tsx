@@ -11,15 +11,19 @@ interface Props {
   onClose: () => void
 }
 
-const ALERT_OPTIONS = [5, 10, 15, 20]
+const ALERT_MINUTES_OPTIONS = [5, 10, 15, 20]
+const ALERT_TURNS_OPTIONS = [1, 2, 3, 5]
 
+type AlertMode = 'minutes' | 'turns'
 type Step = 'form' | 'confirm'
 
 export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
   const router = useRouter()
   const [step, setStep] = useState<Step>('form')
   const [selectedHaircut, setSelectedHaircut] = useState<string | null>(null)
+  const [alertMode, setAlertMode] = useState<AlertMode>('minutes')
   const [alertMinutes, setAlertMinutes] = useState(10)
+  const [alertTurns, setAlertTurns] = useState(2)
   const [contactNumber, setContactNumber] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,8 +39,9 @@ export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
       const { token, queueNumber: num } = await joinQueue(
         shopId,
         selectedHaircut,
-        alertMinutes,
-        contactNumber.trim() || undefined
+        alertMode === 'minutes' ? alertMinutes : 0,
+        contactNumber.trim() || undefined,
+        alertMode === 'turns' ? alertTurns : undefined
       )
       localStorage.setItem(`qanywhere_token_${shopSlug}`, token)
       setQueueLink(`${window.location.origin}/shop/${shopSlug}/queue/${token}`)
@@ -93,26 +98,70 @@ export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
               </p>
               <HaircutPicker selected={selectedHaircut} onSelect={setSelectedHaircut} />
 
-              {/* Alert timing */}
+              {/* Alert mode toggle + options */}
               <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-5 mb-2">
                 Alert me before my turn
               </p>
-              <div className="grid grid-cols-4 gap-2">
-                {ALERT_OPTIONS.map((mins) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => setAlertMinutes(mins)}
-                    className={`rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
-                      alertMinutes === mins
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                    }`}
-                  >
-                    {mins}m
-                  </button>
-                ))}
+              <div className="flex rounded-xl border-2 border-gray-200 p-0.5 mb-3">
+                <button
+                  type="button"
+                  onClick={() => setAlertMode('minutes')}
+                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition-all ${
+                    alertMode === 'minutes'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  By minutes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlertMode('turns')}
+                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition-all ${
+                    alertMode === 'turns'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  By turns left
+                </button>
               </div>
+
+              {alertMode === 'minutes' ? (
+                <div className="grid grid-cols-4 gap-2">
+                  {ALERT_MINUTES_OPTIONS.map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setAlertMinutes(mins)}
+                      className={`rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
+                        alertMinutes === mins
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-4 gap-2">
+                  {ALERT_TURNS_OPTIONS.map((turns) => (
+                    <button
+                      key={turns}
+                      type="button"
+                      onClick={() => setAlertTurns(turns)}
+                      className={`rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
+                        alertTurns === turns
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      {turns === 1 ? '1 turn' : `${turns} turns`}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Contact number */}
               <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-5 mb-2">

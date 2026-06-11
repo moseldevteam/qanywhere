@@ -22,6 +22,7 @@ export type QueueEntry = {
   haircut_type: string
   status: QueueStatus
   alert_minutes: number
+  alert_turns?: number
   customer_token: string
   customer_contact?: string
   created_at: string
