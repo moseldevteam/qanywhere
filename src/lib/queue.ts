@@ -36,7 +36,8 @@ export async function getShopSession(shopId: string): Promise<ShopSession | null
 export async function joinQueue(
   shopId: string,
   haircutType: string,
-  alertMinutes: number
+  alertMinutes: number,
+  contactNumber?: string
 ): Promise<{ queueNumber: number; token: string }> {
   const supabase = createClient()
 
@@ -59,6 +60,7 @@ export async function joinQueue(
     status: 'waiting',
     alert_minutes: alertMinutes,
     customer_token: token,
+    ...(contactNumber ? { customer_contact: contactNumber } : {}),
   })
 
   if (error) throw new Error(error.message)

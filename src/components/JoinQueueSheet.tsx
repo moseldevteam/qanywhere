@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import HaircutPicker from './HaircutPicker'
 import { joinQueue } from '@/lib/queue'
-import { X } from 'lucide-react'
+import { X, Copy, Check, ArrowRight } from 'lucide-react'
 
 interface Props {
   shopId: string
@@ -13,25 +13,50 @@ interface Props {
 
 const ALERT_OPTIONS = [5, 10, 15, 20]
 
+type Step = 'form' | 'confirm'
+
 export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
   const router = useRouter()
+  const [step, setStep] = useState<Step>('form')
   const [selectedHaircut, setSelectedHaircut] = useState<string | null>(null)
   const [alertMinutes, setAlertMinutes] = useState(10)
+  const [contactNumber, setContactNumber] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [queueLink, setQueueLink] = useState('')
+  const [queueNumber, setQueueNumber] = useState(0)
+  const [copied, setCopied] = useState(false)
 
   async function handleJoin() {
     if (!selectedHaircut) return
     setLoading(true)
     setError(null)
     try {
-      const { token } = await joinQueue(shopId, selectedHaircut, alertMinutes)
+      const { token, queueNumber: num } = await joinQueue(
+        shopId,
+        selectedHaircut,
+        alertMinutes,
+        contactNumber.trim() || undefined
+      )
       localStorage.setItem(`qanywhere_token_${shopSlug}`, token)
-      router.push(`/shop/${shopSlug}/queue/${token}`)
+      setQueueLink(`${window.location.origin}/shop/${shopSlug}/queue/${token}`)
+      setQueueNumber(num)
+      setStep('confirm')
     } catch {
       setError('Something went wrong. Please try again.')
+    } finally {
       setLoading(false)
     }
+  }
+
+  async function handleCopyLink() {
+    await navigator.clipboard.writeText(queueLink)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  function handleGoToSpot() {
+    router.push(queueLink.replace(window.location.origin, ''))
   }
 
   return (
@@ -39,7 +64,7 @@ export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 animate-in fade-in duration-200"
-        onClick={onClose}
+        onClick={step === 'form' ? onClose : undefined}
       />
 
       {/* Sheet */}
@@ -50,57 +75,121 @@ export default function JoinQueueSheet({ shopId, shopSlug, onClose }: Props) {
             <div className="h-1 w-10 rounded-full bg-gray-200" />
           </div>
 
-          <div className="px-4 pb-8 overflow-y-auto max-h-[85vh]">
-            <div className="flex items-center justify-between py-3 mb-2">
-              <h2 className="text-lg font-semibold text-gray-900">Get your spot</h2>
+          {step === 'form' ? (
+            <div className="px-4 pb-8 overflow-y-auto max-h-[85vh]">
+              <div className="flex items-center justify-between py-3 mb-2">
+                <h2 className="text-lg font-semibold text-gray-900">Get your spot</h2>
+                <button
+                  onClick={onClose}
+                  className="rounded-full p-1.5 hover:bg-gray-100 transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Haircut picker */}
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mb-2">
+                Choose a service
+              </p>
+              <HaircutPicker selected={selectedHaircut} onSelect={setSelectedHaircut} />
+
+              {/* Alert timing */}
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-5 mb-2">
+                Alert me before my turn
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {ALERT_OPTIONS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setAlertMinutes(mins)}
+                    className={`rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
+                      alertMinutes === mins
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+
+              {/* Contact number */}
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-5 mb-2">
+                Contact number <span className="normal-case text-gray-300">(optional)</span>
+              </p>
+              <input
+                type="tel"
+                inputMode="tel"
+                placeholder="e.g. 011-1234 5678"
+                value={contactNumber}
+                onChange={(e) => setContactNumber(e.target.value)}
+                className="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:border-blue-500 focus:outline-none transition-colors"
+              />
+              <p className="mt-1.5 text-xs text-gray-400">
+                So the barber can reach you if needed.
+              </p>
+
+              {error && (
+                <p className="mt-3 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+              )}
+
+              {/* CTA */}
               <button
-                onClick={onClose}
-                className="rounded-full p-1.5 hover:bg-gray-100 transition-colors"
+                onClick={handleJoin}
+                disabled={!selectedHaircut || loading}
+                className="mt-6 w-full rounded-xl bg-blue-600 py-4 text-base font-semibold text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <X className="h-5 w-5 text-gray-500" />
+                {loading ? 'Joining queue…' : 'Join queue'}
               </button>
             </div>
+          ) : (
+            <div className="px-4 pb-8">
+              <div className="py-3 mb-2 text-center">
+                <h2 className="text-lg font-semibold text-gray-900">You&apos;re in!</h2>
+                <p className="text-sm text-gray-400 mt-0.5">Queue #{String(queueNumber).padStart(2, '0')}</p>
+              </div>
 
-            {/* Haircut picker */}
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mb-2">
-              Choose a service
-            </p>
-            <HaircutPicker selected={selectedHaircut} onSelect={setSelectedHaircut} />
-
-            {/* Alert timing */}
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-5 mb-2">
-              Alert me before my turn
-            </p>
-            <div className="grid grid-cols-4 gap-2">
-              {ALERT_OPTIONS.map((mins) => (
+              {/* Link share card */}
+              <div className="bg-gray-50 rounded-2xl border border-gray-100 p-4 mb-4">
+                <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mb-3">
+                  Your queue link
+                </p>
+                <p className="text-xs text-gray-500 break-all mb-3 leading-relaxed">{queueLink}</p>
                 <button
-                  key={mins}
-                  type="button"
-                  onClick={() => setAlertMinutes(mins)}
-                  className={`rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
-                    alertMinutes === mins
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  onClick={handleCopyLink}
+                  className={`w-full flex items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold transition-all ${
+                    copied
+                      ? 'border-green-400 bg-green-50 text-green-700'
+                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400'
                   }`}
                 >
-                  {mins}m
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Copy link
+                    </>
+                  )}
                 </button>
-              ))}
+                <p className="text-xs text-gray-400 text-center mt-2">
+                  Share this link to track your position anytime.
+                </p>
+              </div>
+
+              <button
+                onClick={handleGoToSpot}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 text-base font-semibold text-white hover:bg-blue-700 active:scale-95 transition-all"
+              >
+                Go to my spot
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
-
-            {error && (
-              <p className="mt-3 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
-            )}
-
-            {/* CTA */}
-            <button
-              onClick={handleJoin}
-              disabled={!selectedHaircut || loading}
-              className="mt-6 w-full rounded-xl bg-blue-600 py-4 text-base font-semibold text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Joining queue…' : 'Join queue'}
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </>

@@ -23,6 +23,7 @@ export type QueueEntry = {
   status: QueueStatus
   alert_minutes: number
   customer_token: string
+  customer_contact?: string
   created_at: string
   updated_at: string
 }
