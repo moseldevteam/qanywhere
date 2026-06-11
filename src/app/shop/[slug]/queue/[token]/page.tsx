@@ -8,7 +8,7 @@ import QueueNumberDisplay from '@/components/QueueNumberDisplay'
 import ProgressBar from '@/components/ProgressBar'
 import type { Shop, ShopSession, QueueEntry } from '@/types'
 import { HAIRCUT_TYPES } from '@/types'
-import { WifiOff, Bell, CheckCircle, AlertTriangle, ArrowLeft } from 'lucide-react'
+import { WifiOff, Bell, CheckCircle, AlertTriangle, ArrowLeft, Copy, Check } from 'lucide-react'
 import Link from 'next/link'
 
 interface PageProps {
@@ -27,6 +27,7 @@ export default function CustomerQueuePage({ params }: PageProps) {
   const [connected, setConnected] = useState(true)
   const [checkingIn, setCheckingIn] = useState(false)
   const [alertDismissed, setAlertDismissed] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const load = useCallback(async () => {
     const shopData = await getShopBySlug(slug)
@@ -74,6 +75,12 @@ export default function CustomerQueuePage({ params }: PageProps) {
       })
     return () => { supabase.removeChannel(channel) }
   }, [shop, token])
+
+  async function handleCopyLink() {
+    await navigator.clipboard.writeText(window.location.href)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   async function handleCheckIn() {
     if (!entry) return
@@ -145,6 +152,13 @@ export default function CustomerQueuePage({ params }: PageProps) {
               Alert set {entry.alert_minutes} min before your turn
             </div>
           </div>
+          <button
+            onClick={handleCopyLink}
+            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-blue-600 transition-colors mt-1"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+            <span className={copied ? 'text-green-500' : ''}>{copied ? 'Link copied!' : 'Copy link to return here'}</span>
+          </button>
         </div>
 
         {/* Conditional status banners */}
